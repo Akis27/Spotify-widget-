@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Spotify Now Playing</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #1DB954;
+    --green-glow: #1DB95455;
+    --dark: #060608;
+    --card: #0e0e12;
+    --surface: #16161c;
+    --border: #ffffff12;
+    --text: #f0f0f5;
+    --muted: #6b6b80;
+    --accent: #ff3cac;
+    --accent2: #00d4ff;
+  }
+
+  html, body {
+    width: 100%; min-height: 100vh;
+    background: var(--dark);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    padding: 20px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 1000; opacity: 0.5;
+  }
+
+  /* ── SETUP SCREEN ── */
+  #setupScreen {
+    width: 380px;
+    background: var(--card);
+    border-radius: 28px;
+    border: 1px solid var(--border);
+    padding: 32px 28px;
+    box-shadow: 0 40px 80px #00000099, 0 0 60px #1DB95420;
+    position: relative;
+  }
+
+  .setup-logo {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 28px;
+  }
+  .setup-logo svg { color: var(--green); }
+  .setup-logo span {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+
+  .setup-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 26px;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.1;
+  }
+  .setup-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+
+  .setup-step {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+  }
+  .step-num {
+    font-size: 9px;
+    color: var(--green);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .step-text {
+    font-size: 11px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .step-text a {
+    color: var(--accent2);
+    text-decoration: none;
+  }
+  .step-text code {
+    background: #ffffff10;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+    color: var(--green);
+  }
+
+  .input-group { margin: 20px 0 10px; }
+  .input-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .input-field {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 10px;
+  }
+  .input-field:focus { border-color: var(--green); }
+  .input-field::placeholder { color: var(--muted); }
+
+  .connect-btn {
+    width: 100%;
+    background: var(--green);
+    border: none;
+    border-radius: 12px;
+    padding: 14px;
+    color: #000;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px var(--green-glow);
+    margin-top: 8px;
+  }
+  .connect-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px #1DB95450; }
+  .connect-btn:active { transform: scale(0.98); }
+
+  .error-msg {
+    font-size: 11px;
+    color: #ff6b6b;
+    margin-top: 10px;
+    display: none;
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+
+  /* ── WIDGET ── */
+  #widgetScreen { display: none; width: 380px; }
+
+  .widget {
+    background: var(--card);
+    border-radius: 28px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 0 1px #ffffff08, 0 40px 80px #00000099, 0 0 60px #1DB95420;
+  }
+
+  .ambient {
+    position: absolute; inset: 0;
+    border-radius: 28px;
+    opacity: 0.2;
+    filter: blur(40px);
+    transition: background 2s ease;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .spectrum-bar {
+    height: 3px;
+    background: linear-gradient(90deg, #1DB954, #00d4ff, #ff3cac, #ffbe0b, #1DB954);
+    background-size: 300% 100%;
+    animation: spectrumShift 3s linear infinite;
+  }
+  @keyframes spectrumShift { to { background-position: 300% 0; } }
+
+  .art-section {
+    position: relative; height: 280px; overflow: hidden;
+  }
+
+  .art-bg {
+    position: absolute; inset: -20px;
+    background-size: cover; background-position: center;
+    filter: blur(20px) saturate(1.8);
+    opacity: 0.35; transform: scale(1.1);
+    transition: all 1.5s ease;
+  }
+
+  .vinyl-ring {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    border: 1px solid #ffffff08;
+    z-index: 1;
+    animation: spinRing 20s linear infinite;
+  }
+  .vinyl-ring::before {
+    content: ''; position: absolute; inset: 10px;
+    border-radius: 50%; border: 1px dashed #ffffff06;
+  }
+  @keyframes spinRing { to { transform: translate(-50%, -50%) rotate(360deg); } }
+
+  .art-wrapper {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 160px; height: 160px;
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 20px 60px #00000080, 0 0 0 1px #ffffff15, 0 0 40px var(--green-glow);
+    animation: floatArt 4s ease-in-out infinite;
+    z-index: 2;
+  }
+  @keyframes floatArt {
+    0%,100% { transform: translate(-50%,-50%) translateY(0) rotate(-0.5deg); }
+    50% { transform: translate(-50%,-50%) translateY(-8px) rotate(0.5deg); }
+  }
+
+  .art-img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: opacity 0.5s ease;
+  }
+
+  .art-placeholder {
+    width: 100%; height: 100%;
+    background: var(--surface);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+  }
+
+  .waveform {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    height: 60px;
+    display: flex; align-items: flex-end; justify-content: center;
+    gap: 3px; padding: 0 16px 8px; z-index: 3;
+  }
+  .bar {
+    width: 3px;
+    background: linear-gradient(to top, var(--green), var(--accent2));
+    border-radius: 2px 2px 0 0;
+    opacity: 0.7;
+    animation: wave var(--dur, 0.8s) ease-in-out infinite alternate;
+    animation-delay: var(--delay, 0s);
+  }
+  @keyframes wave {
+    from { height: var(--min, 4px); }
+    to { height: var(--max, 30px); }
+  }
+
+  .content { padding: 20px 22px 22px; position: relative; z-index: 2; }
+
+  .track-header {
+    display: flex; align-items: flex-start;
+    justify-content: space-between; margin-bottom: 14px;
+  }
+  .track-info { flex: 1; min-width: 0; }
+  .track-name-wrap { overflow: hidden; }
+  .track-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 20px;
+    color: var(--text); letter-spacing: -0.5px;
+    line-height: 1.1; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .artist-name {
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px;
+  }
+
+  .like-btn {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; padding: 6px; border-radius: 50%;
+    transition: all 0.2s; font-size: 18px; flex-shrink: 0; margin-left: 8px;
+  }
+  .like-btn:hover { color: var(--green); transform: scale(1.2); }
+  .like-btn.liked { color: var(--green); }
+
+  .progress-section { margin-bottom: 18px; }
+  .progress-track {
+    height: 3px; background: var(--surface);
+    border-radius: 2px; position: relative;
+    cursor: pointer; margin-bottom: 8px;
+  }
+  .progress-track:hover .progress-thumb { opacity: 1; transform: translateX(-50%) scale(1); }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--accent2));
+    border-radius: 2px; position: relative;
+    transition: width 0.5s linear;
+    box-shadow: 0 0 8px var(--green-glow);
+  }
+  .progress-thumb {
+    position: absolute; right: -6px; top: 50%;
+    transform: translateX(-50%) scale(0.6);
+    width: 12px; height: 12px;
+    background: white; border-radius: 50%;
+    opacity: 0; transition: all 0.2s;
+    box-shadow: 0 0 8px var(--green);
+  }
+  .time-row {
+    display: flex; justify-content: space-between;
+    font-size: 10px; color: var(--muted); letter-spacing: 0.05em;
+  }
+
+  .controls {
+    display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 18px;
+  }
+  .ctrl-btn {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; padding: 8px; border-radius: 50%;
+    transition: all 0.2s; display: flex; align-items: center; justify-content: center;
+  }
+  .ctrl-btn:hover { color: var(--text); transform: scale(1.15); }
+  .ctrl-btn.active { color: var(--green); }
+
+  .play-btn {
+    width: 56px; height: 56px;
+    background: var(--green); border: none; border-radius: 50%;
+    color: #000; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px var(--green-glow), 0 8px 20px #00000060;
+    position: relative; overflow: hidden;
+  }
+  .play-btn::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(circle at 40% 35%, #ffffff40, transparent 60%);
+    border-radius: 50%;
+  }
+  .play-btn:hover { transform: scale(1.08); box-shadow: 0 0 30px #1DB95460, 0 10px 30px #00000080; }
+  .play-btn:active { transform: scale(0.95); }
+
+  .play-btn .ripple {
+    position: absolute; border-radius: 50%;
+    background: #ffffff30; transform: scale(0);
+    animation: rippleAnim 0.6s ease-out; pointer-events: none;
+  }
+  @keyframes rippleAnim { to { transform: scale(4); opacity: 0; } }
+
+  .volume-row { display: flex; align-items: center; gap: 10px; }
+  .vol-icon { color: var(--muted); flex-shrink: 0; }
+  .vol-track {
+    flex: 1; height: 3px; background: var(--surface);
+    border-radius: 2px; cursor: pointer;
+  }
+  .vol-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--muted), var(--text));
+    border-radius: 2px; width: 72%; transition: width 0.1s;
+  }
+
+  .bottom-strip {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 22px;
+    border-top: 1px solid var(--border);
+    background: #0a0a0e;
+  }
+  .device-info {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 10px; color: var(--muted);
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+  .device-dot {
+    width: 6px; height: 6px;
+    background: var(--green); border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+    box-shadow: 0 0 6px var(--green);
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .eq-indicator { display: flex; gap: 2px; align-items: flex-end; }
+  .eq-dot {
+    width: 3px; background: var(--green); border-radius: 1px;
+    animation: eqBounce var(--d) ease-in-out infinite alternate;
+  }
+  @keyframes eqBounce { from { height: 3px; } to { height: 12px; } }
+
+  .nothing-playing {
+    text-align: center; padding: 20px 0;
+  }
+  .nothing-playing p {
+    color: var(--muted); font-size: 11px;
+    letter-spacing: 0.06em; text-transform: uppercase;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    width: 24px; height: 24px;
+    border: 2px solid var(--border);
+    border-top-color: var(--green);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Status badge */
+  .status-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: #00000060; backdrop-filter: blur(10px);
+    border: 1px solid var(--border);
+    border-radius: 20px; padding: 4px 10px;
+    font-size: 9px; color: var(--muted);
+    letter-spacing: 0.08em; text-transform: uppercase;
+    z-index: 10;
+  }
+
+  .art-wrapper.switching {
+    animation: switchPop 0.4s ease !important;
+  }
+  @keyframes switchPop {
+    0% { transform: translate(-50%,-50%) scale(1) rotate(0); }
+    40% { transform: translate(-50%,-50%) scale(0.85) rotate(-5deg); }
+    100% { transform: translate(-50%,-50%) scale(1) rotate(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP SCREEN ── -->
+<div id="setupScreen">
+  <div class="setup-logo">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="12" cy="12" r="10" fill="#1DB954"/>
+      <path fill="#000" d="M16.7 16.7c-.2.3-.6.4-.9.2-2.5-1.5-5.6-1.9-9.3-1-.4.1-.7-.1-.8-.5-.1-.4.1-.7.5-.8 4-.9 7.5-.5 10.3 1.2.3.2.4.6.2.9zm1.1-2.6c-.2.4-.7.5-1 .3-2.8-1.7-7.1-2.2-10.4-1.2-.4.1-.9-.1-1-.5-.1-.4.1-.9.5-1 3.8-1.1 8.5-.6 11.7 1.4.3.2.4.7.2 1zm.1-2.7C14.5 9.5 9 9.3 5.8 10.3c-.5.1-1-.2-1.1-.7-.1-.5.2-1 .7-1.1 3.7-1.1 9.8-.9 13.7 1.5.4.3.6.9.3 1.4-.3.4-.9.6-1.3.4v-.1z"/>
+    </svg>
+    <span>Spotify Widget</span>
+  </div>
+
+  <div class="setup-title">Connect your<br>Spotify account</div>
+  <div class="setup-sub">Takes 2 minutes. You'll need a free Spotify Developer account — just your existing Spotify login.</div>
+
+  <div class="setup-step">
+    <div class="step-num">Step 1</div>
+    <div class="step-text">Go to <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> and log in with your Spotify account</div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 2</div>
+    <div class="step-text">Click <strong style="color:var(--text)">Create App</strong>. Name it anything. Set the Redirect URI to exactly: <code>http://localhost:8888/callback</code></div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 3</div>
+    <div class="step-text">Copy your <strong style="color:var(--text)">Client ID</strong> and <strong style="color:var(--text)">Client Secret</strong> from the app settings page</div>
+  </div>
+  <div class="setup-step">
+    <div class="step-num">Step 4</div>
+    <div class="step-text">Paste them below and hit Connect. You'll be taken to Spotify to approve access once.</div>
+  </div>
+
+  <div class="input-group">
+    <label class="input-label">Client ID</label>
+    <input class="input-field" id="clientId" placeholder="e.g. 4b7f2c8d1a3e..." type="text">
+    <label class="input-label">Client Secret</label>
+    <input class="input-field" id="clientSecret" placeholder="e.g. 9d4f1a2b3c..." type="password">
+  </div>
+
+  <button class="connect-btn" onclick="startAuth()">Connect to Spotify →</button>
+  <div class="error-msg" id="errorMsg">Please enter both Client ID and Client Secret</div>
+</div>
+
+<!-- ── WIDGET SCREEN ── -->
+<div id="widgetScreen">
+  <div class="widget" id="widget">
+    <div class="spectrum-bar"></div>
+    <div class="ambient" id="ambient"></div>
+    <div class="status-badge" id="statusBadge">● LIVE</div>
+
+    <div class="art-section">
+      <div class="art-bg" id="artBg"></div>
+      <div class="vinyl-ring"></div>
+      <div class="art-wrapper" id="artWrapper">
+        <img class="art-img" id="artImg" src="" alt="" style="display:none">
+        <div class="art-placeholder" id="artPlaceholder">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" opacity="0.3">
+            <path d="M9 18V5l12-2v13M9 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm12-2c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="waveform" id="waveform"></div>
+    </div>
+
+    <div class="content">
+      <div class="track-header">
+        <div class="track-info">
+          <div class="track-name-wrap">
+            <div class="track-name" id="trackName">Connecting...</div>
+          </div>
+          <div class="artist-name" id="artistName">Loading</div>
+        </div>
+        <button class="like-btn" id="likeBtn" onclick="toggleLike()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-track" id="progressTrack" onclick="seekTo(event)">
+          <div class="progress-fill" id="progressFill" style="width:0%">
+            <div class="progress-thumb"></div>
+          </div>
+        </div>
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="totalTime">0:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="ctrl-btn active" id="shuffleBtn" onclick="toggleShuffle()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/>
+            <polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" onclick="prevTrack()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="19 20 9 12 19 4 19 20"/>
+            <line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+        <button class="play-btn" id="playBtn" onclick="togglePlay()">
+          <svg id="playIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" onclick="nextTrack()">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="5 4 15 12 5 20 5 4"/>
+            <line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/>
+          </svg>
+        </button>
+        <button class="ctrl-btn" id="repeatBtn" onclick="toggleRepeat()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="17 1 21 5 17 9"/>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+            <polyline points="7 23 3 19 7 15"/>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="volume-row">
+        <svg class="vol-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        </svg>
+        <div class="vol-track" id="volTrack" onclick="setVolume(event)">
+          <div class="vol-fill" id="volFill" style="width:72%"></div>
+        </div>
+        <svg class="vol-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="bottom-strip">
+      <div class="device-info">
+        <div class="device-dot"></div>
+        <span>CMF Phone 2 Pro</span>
+      </div>
+      <div class="eq-indicator">
+        <div class="eq-dot" style="--d:0.5s"></div>
+        <div class="eq-dot" style="--d:0.3s"></div>
+        <div class="eq-dot" style="--d:0.7s"></div>
+        <div class="eq-dot" style="--d:0.4s"></div>
+      </div>
+      <button style="background:none;border:none;color:var(--muted);font-size:10px;font-family:'DM Mono',monospace;cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;" onclick="logout()">Logout</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SPOTIFY AUTH + PLAYBACK ENGINE
+// ═══════════════════════════════════════════
+
+const REDIRECT_URI = 'http://127.0.0.1:5500/spotify-widget-real.html';
+const SCOPES = [
+  'user-read-currently-playing',
+  'user-read-playback-state',
+  'user-modify-playback-state',
+  'user-library-read',
+  'user-library-modify'
+].join(' ');
+
+let accessToken = null;
+let refreshToken = null;
+let clientId = null;
+let clientSecret = null;
+let pollTimer = null;
+let progressTimer = null;
+let currentState = null;
+let localProgress = 0;
+let lastTrackId = null;
+
+// ── INIT: Check for tokens or auth callback ──
+function init() {
+  buildWaveform();
+
+  // Restore saved credentials
+  clientId = localStorage.getItem('sp_client_id');
+  clientSecret = localStorage.getItem('sp_client_secret');
+  accessToken = localStorage.getItem('sp_access_token');
+  refreshToken = localStorage.getItem('sp_refresh_token');
+
+  if (clientId) document.getElementById('clientId').value = clientId;
+  if (clientSecret) document.getElementById('clientSecret').value = '••••••••';
+
+  // Handle OAuth callback
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code');
+
+  if (code && clientId && clientSecret) {
+    // Exchange code for tokens
+    window.history.replaceState({}, '', window.location.pathname);
+    exchangeCode(code);
+    return;
+  }
+
+  if (accessToken) {
+    showWidget();
+    startPolling();
+    return;
+  }
+
+  // Show setup
+  document.getElementById('setupScreen').style.display = 'block';
+}
+
+// ── AUTH FLOW ──
+function startAuth() {
+  const id = document.getElementById('clientId').value.trim();
+  const secret = document.getElementById('clientSecret').value.trim();
+  const err = document.getElementById('errorMsg');
+
+  if (!id || !secret || secret === '••••••••') {
+    err.style.display = 'block';
+    err.textContent = 'Please enter both Client ID and Client Secret';
+    return;
+  }
+
+  localStorage.setItem('sp_client_id', id);
+  localStorage.setItem('sp_client_secret', secret);
+  clientId = id; clientSecret = secret;
+
+  const state = Math.random().toString(36).slice(2);
+  const authUrl = `https://accounts.spotify.com/authorize?` +
+    `client_id=${id}&response_type=code&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
+    `&scope=${encodeURIComponent(SCOPES)}&state=${state}`;
+
+  window.location.href = authUrl;
+}
+
+async function exchangeCode(code) {
+  showWidget();
+  document.getElementById('trackName').textContent = 'Authenticating...';
+
+  try {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': 'Basic ' + btoa(clientId + ':' + clientSecret)
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code, redirect_uri: REDIRECT_URI
+      })
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      accessToken = data.access_token;
+      refreshToken = data.refresh_token;
+      localStorage.setItem('sp_access_token', accessToken);
+      localStorage.setItem('sp_refresh_token', refreshToken);
+      startPolling();
+    } else {
+      showSetupError('Auth failed: ' + (data.error_description || 'Unknown error'));
+    }
+  } catch (e) {
+    showSetupError('Network error. Try again.');
+  }
+}
+
+async function refreshAccessToken() {
+  if (!refreshToken) { logout(); return; }
+  try {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Authorization': 'Basic ' + btoa(clientId + ':' + clientSecret)
+      },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken })
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      accessToken = data.access_token;
+      localStorage.setItem('sp_access_token', accessToken);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+// ── API CALLS ──
+async function spotifyFetch(url, options = {}) {
+  let res = await fetch('https://api.spotify.com/v1' + url, {
+    ...options,
+    headers: { 'Authorization': 'Bearer ' + accessToken, ...options.headers }
+  });
+  if (res.status === 401) {
+    const ok = await refreshAccessToken();
+    if (ok) {
+      res = await fetch('https://api.spotify.com/v1' + url, {
+        ...options,
+        headers: { 'Authorization': 'Bearer ' + accessToken, ...options.headers }
+      });
+    } else { logout(); return null; }
+  }
+  if (res.status === 204 || res.status === 202) return {};
+  if (!res.ok) return null;
+  return res.json().catch(() => ({}));
+}
+
+// ── POLLING ──
+function startPolling() {
+  fetchNowPlaying();
+  pollTimer = setInterval(fetchNowPlaying, 5000);
+  startProgressTick();
+}
+
+async function fetchNowPlaying() {
+  const data = await spotifyFetch('/me/player');
+  if (!data || !data.item) {
+    updateNothingPlaying();
+    return;
+  }
+
+  currentState = data;
+  const track = data.item;
+  const isPlaying = data.is_playing;
+
+  // Update play/pause icon
+  updatePlayIcon(isPlaying);
+
+  // Update waveform animation
+  document.querySelectorAll('.bar').forEach(b => {
+    b.style.animationPlayState = isPlaying ? 'running' : 'paused';
+  });
+  document.querySelectorAll('.eq-dot').forEach(d => {
+    d.style.animationPlayState = isPlaying ? 'running' : 'paused';
+  });
+
+  // Track changed?
+  if (track.id !== lastTrackId) {
+    lastTrackId = track.id;
+    updateTrackUI(track, data);
+  }
+
+  // Progress
+  localProgress = data.progress_ms;
+  updateProgressUI(data.progress_ms, track.duration_ms);
+}
+
+function startProgressTick() {
+  clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    if (currentState && currentState.is_playing) {
+      localProgress += 1000;
+      if (currentState.item) {
+        updateProgressUI(localProgress, currentState.item.duration_ms);
+      }
+    }
+  }, 1000);
+}
+
+function updateTrackUI(track, state) {
+  document.getElementById('trackName').textContent = track.name;
+  document.getElementById('artistName').textContent =
+    track.artists.map(a => a.name).join(', ').toUpperCase();
+
+  const artWrapper = document.getElementById('artWrapper');
+  artWrapper.classList.add('switching');
+  setTimeout(() => artWrapper.classList.remove('switching'), 400);
+
+  const imgUrl = track.album?.images?.[0]?.url;
+  if (imgUrl) {
+    const img = document.getElementById('artImg');
+    const placeholder = document.getElementById('artPlaceholder');
+    img.style.opacity = 0;
+    img.style.display = 'block';
+    placeholder.style.display = 'none';
+    img.onload = () => { img.style.opacity = 1; };
+    img.src = imgUrl;
+    document.getElementById('artBg').style.backgroundImage = `url(${imgUrl})`;
+    // Dynamic ambient color from art
+    updateAmbientColor(imgUrl);
+  }
+
+  // Check if saved
+  checkSaved(track.id);
+}
+
+async function updateAmbientColor(imgUrl) {
+  // Extract dominant color using canvas
+  try {
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 50;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 50, 50);
+      const d = ctx.getImageData(0, 0, 50, 50).data;
+      let r=0, g=0, b=0, count=0;
+      for (let i = 0; i < d.length; i += 16) {
+        r += d[i]; g += d[i+1]; b += d[i+2]; count++;
+      }
+      r = Math.floor(r/count); g = Math.floor(g/count); b = Math.floor(b/count);
+      const col1 = `rgb(${r},${g},${b})`;
+      document.getElementById('ambient').style.background =
+        `radial-gradient(ellipse at 50% 0%, ${col1}99, ${col1}30, transparent 70%)`;
+    };
+    img.src = imgUrl;
+  } catch(e) {}
+}
+
+function updateNothingPlaying() {
+  document.getElementById('trackName').textContent = 'Nothing playing';
+  document.getElementById('artistName').textContent = 'Open Spotify and play a song';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('currentTime').textContent = '0:00';
+  document.getElementById('totalTime').textContent = '0:00';
+}
+
+function updateProgressUI(progressMs, durationMs) {
+  const pct = Math.min((progressMs / durationMs) * 100, 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('currentTime').textContent = msToTime(progressMs);
+  document.getElementById('totalTime').textContent = msToTime(durationMs);
+}
+
+function updatePlayIcon(isPlaying) {
+  const icon = document.getElementById('playIcon');
+  if (isPlaying) {
+    icon.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  } else {
+    icon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
+  }
+}
+
+// ── CONTROLS ──
+async function togglePlay() {
+  if (!currentState) return;
+  rippleEffect();
+  if (currentState.is_playing) {
+    await spotifyFetch('/me/player/pause', { method: 'PUT' });
+    currentState.is_playing = false;
+  } else {
+    await spotifyFetch('/me/player/play', { method: 'PUT' });
+    currentState.is_playing = true;
+  }
+  updatePlayIcon(currentState.is_playing);
+  setTimeout(fetchNowPlaying, 500);
+}
+
+async function nextTrack() {
+  await spotifyFetch('/me/player/next', { method: 'POST' });
+  setTimeout(fetchNowPlaying, 800);
+}
+
+async function prevTrack() {
+  await spotifyFetch('/me/player/previous', { method: 'POST' });
+  setTimeout(fetchNowPlaying, 800);
+}
+
+async function seekTo(e) {
+  if (!currentState?.item) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const pct = (e.clientX - rect.left) / rect.width;
+  const posMs = Math.floor(pct * currentState.item.duration_ms);
+  localProgress = posMs;
+  updateProgressUI(posMs, currentState.item.duration_ms);
+  await spotifyFetch(`/me/player/seek?position_ms=${posMs}`, { method: 'PUT' });
+}
+
+async function setVolume(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const vol = Math.max(0, Math.min(100, Math.floor(((e.clientX - rect.left) / rect.width) * 100)));
+  document.getElementById('volFill').style.width = vol + '%';
+  await spotifyFetch(`/me/player/volume?volume_percent=${vol}`, { method: 'PUT' });
+}
+
+async function toggleShuffle() {
+  if (!currentState) return;
+  const newState = !currentState.shuffle_state;
+  currentState.shuffle_state = newState;
+  document.getElementById('shuffleBtn').classList.toggle('active', newState);
+  await spotifyFetch(`/me/player/shuffle?state=${newState}`, { method: 'PUT' });
+}
+
+async function toggleRepeat() {
+  const btn = document.getElementById('repeatBtn');
+  const modes = ['off', 'context', 'track'];
+  const current = currentState?.repeat_state || 'off';
+  const next = modes[(modes.indexOf(current) + 1) % 3];
+  if (currentState) currentState.repeat_state = next;
+  btn.classList.toggle('active', next !== 'off');
+  await spotifyFetch(`/me/player/repeat?state=${next}`, { method: 'PUT' });
+}
+
+async function checkSaved(trackId) {
+  const data = await spotifyFetch(`/me/tracks/contains?ids=${trackId}`);
+  if (data && data[0] !== undefined) {
+    const liked = data[0];
+    const btn = document.getElementById('likeBtn');
+    btn.classList.toggle('liked', liked);
+    btn.innerHTML = liked
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+  }
+}
+
+async function toggleLike() {
+  if (!currentState?.item) return;
+  const id = currentState.item.id;
+  const btn = document.getElementById('likeBtn');
+  const isLiked = btn.classList.contains('liked');
+  if (isLiked) {
+    await spotifyFetch(`/me/tracks?ids=${id}`, { method: 'DELETE' });
+  } else {
+    await spotifyFetch(`/me/tracks?ids=${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [id] })
+    });
+  }
+  btn.classList.toggle('liked');
+  btn.innerHTML = !isLiked
+    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+}
+
+// ── UI HELPERS ──
+function showWidget() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('widgetScreen').style.display = 'block';
+}
+
+function showSetupError(msg) {
+  document.getElementById('setupScreen').style.display = 'block';
+  document.getElementById('widgetScreen').style.display = 'none';
+  const e = document.getElementById('errorMsg');
+  e.style.display = 'block'; e.textContent = msg;
+}
+
+function logout() {
+  localStorage.removeItem('sp_access_token');
+  localStorage.removeItem('sp_refresh_token');
+  clearInterval(pollTimer); clearInterval(progressTimer);
+  accessToken = null; refreshToken = null; currentState = null;
+  document.getElementById('setupScreen').style.display = 'block';
+  document.getElementById('widgetScreen').style.display = 'none';
+}
+
+function rippleEffect() {
+  const btn = document.getElementById('playBtn');
+  const r = document.createElement('span');
+  r.className = 'ripple';
+  r.style.cssText = 'width:56px;height:56px;left:0;top:0';
+  btn.appendChild(r);
+  setTimeout(() => r.remove(), 600);
+}
+
+function msToTime(ms) {
+  if (!ms) return '0:00';
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`;
+}
+
+function buildWaveform() {
+  const wf = document.getElementById('waveform');
+  wf.innerHTML = '';
+  for (let i = 0; i < 48; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar';
+    const minH = 2 + Math.random() * 6;
+    const maxH = 8 + Math.random() * 28;
+    const dur = 0.3 + Math.random() * 0.8;
+    const delay = -(Math.random() * 1.5);
+    b.style.cssText = `--min:${minH}px;--max:${maxH}px;--dur:${dur}s;animation-delay:${delay}s`;
+    wf.appendChild(b);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
